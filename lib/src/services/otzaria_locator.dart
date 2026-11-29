@@ -237,6 +237,33 @@ class OtzariaLocator {
     });
   }
 
+  /// האם Word פתוח ברקע (תוסף "כלי קודש" משתמש באותו מסד ונועל אותו). רק ב-Windows.
+  static Future<bool> isWordRunning() async {
+    if (!Platform.isWindows) return false;
+    try {
+      final r = await Process.run('tasklist', ['/FI', 'IMAGENAME eq WINWORD.EXE', '/NH']);
+      if (r.exitCode != 0) return false;
+      return r.stdout.toString().toLowerCase().contains('winword.exe');
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// סוגר את Word בעדינות (בלי /F): אם יש מסמך שלא נשמר, Word ישאל את המשתמש ולא נאבד מידע.
+  /// ממתין עד [timeout]. מחזיר true אם Word נסגר.
+  static Future<bool> closeWord({Duration timeout = const Duration(seconds: 30)}) async {
+    if (!Platform.isWindows) return true;
+    try {
+      await Process.run('taskkill', ['/IM', 'WINWORD.EXE']);
+    } catch (_) {}
+    final end = DateTime.now().add(timeout);
+    while (DateTime.now().isBefore(end)) {
+      if (!await isWordRunning()) return true;
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+    return !await isWordRunning();
+  }
+
   /// האם אוצריא פתוחה כרגע (היא נועלת את קובץ המסד ואת ההגדרות שלה).
   static Future<bool> isRunning() async {
     try {

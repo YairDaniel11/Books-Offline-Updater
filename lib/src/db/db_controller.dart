@@ -344,9 +344,34 @@ class DbController extends ChangeNotifier {
 
   /// אוצריא נועלת את המסד ואת ההגדרות שלה: לא מתחילים כשהיא פתוחה.
   Future<bool> _blockedByOtzaria() async {
-    if (!await OtzariaLocator.isRunning()) return false;
-    _msg('אוצריא פתוחה. סגרו את אוצריא ולחצו שוב.', error: true);
-    return true;
+    if (await OtzariaLocator.isRunning()) {
+      _msg('אוצריא פתוחה. סגרו את אוצריא ולחצו שוב.', error: true);
+      return true;
+    }
+    return _blockedByWord();
+  }
+
+  /// Word (תוסף "כלי קודש") משתמש באותו מסד ונועל אותו: מזהירים ושואלים אם לסגור אותו לפני ההחלפה.
+  Future<bool> _blockedByWord() async {
+    if (!await OtzariaLocator.isWordRunning()) return false;
+    final ask = confirm;
+    final ok = ask != null &&
+        await ask('Word פתוח כרגע, ותוסף "כלי קודש" משתמש באותו מסד ונועל אותו, ולכן העדכון עלול להיכשל '
+            'בשלב ההחלפה.\n\nלסגור את Word עכשיו כדי לעדכן? אם יש מסמך שלא נשמר, Word ישאל אם לשמור אותו.');
+    if (!ok) {
+      _msg('העדכון לא התחיל כי Word פתוח. סגרו את Word ולחצו שוב.', error: true);
+      return true;
+    }
+    activity = DbActivity('סוגר את Word');
+    notifyListeners();
+    final closed = await OtzariaLocator.closeWord();
+    activity = null;
+    notifyListeners();
+    if (!closed) {
+      _msg('Word לא נסגר (ייתכן שממתינה בו שאלה על שמירת מסמך). סגרו אותו ידנית ולחצו שוב.', error: true);
+      return true;
+    }
+    return false;
   }
 
   /// מצרף את המסד לאוצריא אם עוד לא צורף בנתיב הזה, כדי שהספרים יופיעו בה מעצמם.
@@ -378,7 +403,7 @@ class DbController extends ChangeNotifier {
         t.contains('Access is denied') ||
         t.contains('בשימוש') ||
         t.contains('הגישה נדחתה');
-    return locked ? 'אוצריא פתוחה כנראה. סגרו את אוצריא ונסו שוב.\n($t)' : 'העדכון נכשל: $t';
+    return locked ? 'הקובץ נעול, כנראה כי אוצריא או Word (תוסף "כלי קודש") פתוחים. סגרו אותם ונסו שוב. ההורדה נשמרה.\n($t)' : 'העדכון נכשל: $t';
   }
 
   /// התקדמות חישוב ה-SHA-256 של המסד (0..1) בזמן זיהוי הגרסה; null כשלא מחשבים.

@@ -582,7 +582,7 @@ class DbService {
         try {
           await dest.rename(old.path);
         } on FileSystemException {
-          throw DbException('לא ניתן להחליף את הקובץ. ייתכן שאוצריא פתוחה ומשתמשת בו. סגרו אותה ונסו שוב.');
+          throw DbException('לא ניתן להחליף את הקובץ. ייתכן שאוצריא או Word (תוסף "כלי קודש") פתוחים ומשתמשים בו. סגרו אותם ונסו שוב.');
         }
       }
       try {
